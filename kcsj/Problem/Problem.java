@@ -5,13 +5,15 @@ package Problem;
  */
 public interface Problem {
 
+    //维度
     int getDimension();
-
+    //上下界
     double getLowerBound();
 
     double getUpperBound();
 
     String getName();
 
+    //每个问题的公式/计算/前向传播
     double evaluate(double[] x);
 }
