@@ -63,8 +63,11 @@ public class SimulatedAnnealing implements Algorithm{
 
             double delta = next_y - current_y;
 
-            //hexin
-            if (delta < 0.0 || random.nextDouble() < Math.exp(-delta / tempter)) {
+
+            // 老师的 logistic 接受概率：p = 1 / (1 + exp(delta / temp))
+            // delta<0（新解更好）时 p>0.5，delta>0（新解更差）时 p<0.5
+            double p = 1.0 / (1.0 + Math.exp(delta / tempter));
+            if (random.nextDouble() < p) {
                 current_x = next;
                 current_y = next_y;
 
