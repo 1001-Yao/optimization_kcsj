@@ -19,7 +19,7 @@ public class SimulatedAnnealing implements Algorithm{
 
     @Override
     public String getName() {
-        return "SimulatedAnnealing";
+        return "SA";
     }
 
     @Override

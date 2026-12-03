@@ -15,7 +15,7 @@ public class RandomSearch implements Algorithm{
 
     @Override
     public String getName() {
-        return "RandomSearch";
+        return "RS";
     }
 
     @Override
