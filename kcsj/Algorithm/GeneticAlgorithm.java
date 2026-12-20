@@ -237,27 +237,31 @@ public class GeneticAlgorithm implements Algorithm {
             double x1 = parent1[j];
             double x2 = parent2[j];
 
-            // 父代该维度相同，不进行交叉
             if (Math.abs(x1 - x2) < 1.0e-14) {
                 child1[j] = x1;
                 child2[j] = x2;
                 continue;
             }
 
-            // 将两个父代按从小到大排列
             double y1 = Math.min(x1, x2);
             double y2 = Math.max(x1, x2);
 
             double difference = Math.abs(x2 - x1);
+
+            // 取距离上下边界较近的一侧
+            double minDistance = Math.min(
+                    y1 - lowerb,
+                    upb - y2
+            );
+
+            // 计算共同的 beta
+            double beta = 1.0
+                    + 2.0 * minDistance / difference;
+
+            double alpha = 2.0
+                    - Math.pow(beta, -(ETA_C + 1.0));
+
             double rand = random.nextDouble();
-
-            // 计算靠近下界一侧的beta
-            double beta = 1.0 +
-                    2.0 * (y1 - lowerb) / difference;
-
-            double alpha = 2.0 -
-                    Math.pow(beta, -(ETA_C + 1.0));
-
             double betaq;
 
             if (rand <= 1.0 / alpha) {
@@ -269,33 +273,20 @@ public class GeneticAlgorithm implements Algorithm {
                 );
             }
 
-            double c1 = 0.5 *
-                    ((y1 + y2) - betaq * difference);
+            // 使用同一个 betaq 计算两个子代
+            double c1 = 0.5 * (
+                    (y1 + y2) - betaq * difference
+            );
 
-            // 计算靠近上界一侧的beta
-            beta = 1.0 +
-                    2.0 * (upb - y2) / difference;
+            double c2 = 0.5 * (
+                    (y1 + y2) + betaq * difference
+            );
 
-            alpha = 2.0 -
-                    Math.pow(beta, -(ETA_C + 1.0));
-
-            if (rand <= 1.0 / alpha) {
-                betaq = Math.pow(rand * alpha, exponent);
-            } else {
-                betaq = Math.pow(
-                        1.0 / (2.0 - rand * alpha),
-                        exponent
-                );
-            }
-
-            double c2 = 0.5 *
-                    ((y1 + y2) + betaq * difference);
-
-            // 保证交叉结果在变量边界内
+            // 边界处理
             c1 = Math.max(lowerb, Math.min(upb, c1));
             c2 = Math.max(lowerb, Math.min(upb, c2));
 
-            // 随机交换两个子代对应维度的值
+            // 随机交换两个子代
             if (random.nextDouble() <= 0.5) {
                 child1[j] = c2;
                 child2[j] = c1;
@@ -335,15 +326,20 @@ public class GeneticAlgorithm implements Algorithm {
 
             double y = genes[j];
 
-            double delta1 = (y - lowerb) / range;
-            double delta2 = (upb - y) / range;
+            // 归一化距离取距离上下边界的较小值
+            double minDistance = Math.min(
+                    y - lowerb,
+                    upb - y
+            );
+
+            double delta = minDistance / range;
 
             double rand = random.nextDouble();
             double deltaq;
 
             if (rand <= 0.5) {
 
-                double xy = 1.0 - delta1;
+                double xy = 1.0 - delta;
 
                 double value = 2.0 * rand
                         + (1.0 - 2.0 * rand)
@@ -353,7 +349,7 @@ public class GeneticAlgorithm implements Algorithm {
 
             } else {
 
-                double xy = 1.0 - delta2;
+                double xy = 1.0 - delta;
 
                 double value = 2.0 * (1.0 - rand)
                         + 2.0 * (rand - 0.5)
@@ -364,7 +360,7 @@ public class GeneticAlgorithm implements Algorithm {
 
             y = y + deltaq * range;
 
-            // 边界处理
+            // 保证变异结果在定义域内
             y = Math.max(lowerb, Math.min(upb, y));
 
             genes[j] = y;
