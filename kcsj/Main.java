@@ -99,6 +99,21 @@ public class Main {
                 long seed = baseSeed * 1000003L + r;
                 double[] curve = algorithm.optimize(problem, seed);
 
+                if (curve.length != MAX_EVALUATIONS) {
+                    throw new IllegalStateException(
+                            algorithm.getName() + " 返回的收敛曲线长度不正确"
+                    );
+                }
+
+                for (int i = 0; i < curve.length; i++) {
+                    if (!Double.isFinite(curve[i])) {
+                        throw new IllegalStateException(
+                                algorithm.getName() + " 在第 " + (i + 1)
+                                        + " 次评价后出现非有限值"
+                        );
+                    }
+                }
+
                 finalResults[r] = curve[MAX_EVALUATIONS - 1];
 
                 StringBuilder line = new StringBuilder();

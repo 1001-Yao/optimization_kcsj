@@ -1,19 +1,21 @@
+
 package Algorithm;
 
 import Problem.Problem;
 
 import java.util.Random;
 
-public class SimulatedAnnealing implements Algorithm{
+public class SimulatedAnnealing implements Algorithm {
 
-    private static final double T0=1000.0;
-    private static final double T_MIN=1.0e-5;
-
-    private  static final double STEP_SCALE=0.1;
+    private static final double T0 = 100.0;
+    private static final double COOLING_FACTOR = 0.999;
 
     private final int maxEvaluations;
 
     public SimulatedAnnealing(int maxEvaluations) {
+        if (maxEvaluations <= 0) {
+            throw new IllegalArgumentException("最大评价次数必须大于0");
+        }
         this.maxEvaluations = maxEvaluations;
     }
 
@@ -24,65 +26,145 @@ public class SimulatedAnnealing implements Algorithm{
 
     @Override
     public double[] optimize(Problem problem, long seed) {
-        //先获取优化问题的参数并构建
-        int dimension=problem.getDimension();
-        double upb=problem.getUpperBound();
-        double lowerb=problem.getLowerBound();
-        Random random=new Random(seed);
 
+        int dimension = problem.getDimension();
+        double lowerb = problem.getLowerBound();
+        double upb = problem.getUpperBound();
 
-        //用数组来模拟一个向量
-        double[] current_x =new double[dimension];
-        //记录每一次的计算
-        double[] record =new double[maxEvaluations];
+        Random random = new Random(seed);
 
-        //初始化第一步
-        for(int i=0;i<dimension;i++){
-            current_x[i]=lowerb+(upb-lowerb)*random.nextDouble();
+        // 球形邻域半径
+        double radius = 0.01 * Math.sqrt(dimension) * (upb - lowerb);
+
+        double[] record = new double[maxEvaluations];
+
+        // 随机生成初始搜索点
+        double[] currentX = new double[dimension];
+
+        for (int j = 0; j < dimension; j++) {
+            currentX[j] = lowerb + (upb - lowerb) * random.nextDouble();
         }
 
-        double current_y=problem.evaluate(current_x);
-        double best_y=current_y;
-        record[0]=best_y;
+        // 当前搜索状态的目标函数值
+        double currentY = problem.evaluate(currentX);
 
-        double alpha=Math.pow(T_MIN/T0,1.0/maxEvaluations);// maxEvaluations 步内，正好从 T0 平滑降到 T_MIN
-        double tempter=T0;
+        // 单独保存历史最优解
+        double[] bestX = currentX.clone();
+        double bestY = currentY;
 
-        for(int t=1;t<maxEvaluations;t++) {
-            double[] next = new double[dimension];
-            for (int i = 0; i < dimension; i++) {
-                next[i] = current_x[i] + random.nextGaussian() * tempter * STEP_SCALE;//前期温度越高，步子越大自适应步长
-                if (next[i] < lowerb) {
-                    next[i] = lowerb;
-                } else if (next[i] > upb) {
-                    next[i] = upb;
+        record[0] = bestY;
+
+        // 从第1次邻域搜索开始
+        for (int t = 1; t < maxEvaluations; t++) {
+
+            // 以当前搜索点为中心产生候选点
+            double[] candidate = generatePointInBall(
+                    currentX, radius, lowerb, upb, random
+            );
+
+            double candidateY = problem.evaluate(candidate);
+
+            // 当前迭代对应的温度
+            double temperature = T0 *
+                    Math.pow(COOLING_FACTOR, t);
+
+            // 使用当前搜索状态计算目标函数差值
+            double delta = candidateY - currentY;
+
+            boolean accept;
+
+            // 更优解直接接受
+            if (delta < 0.0) {
+                accept = true;
+            } else {
+                // Logistic接受概率，采用数值稳定的计算方式
+                double z = delta / temperature;
+                double probability;
+
+                if (z >= 0.0) {
+                    double expValue = Math.exp(-z);
+                    probability = expValue / (1.0 + expValue);
+                } else {
+                    probability = 1.0 / (1.0 + Math.exp(z));
                 }
+
+                accept = random.nextDouble() < probability;
             }
 
-            double next_y = problem.evaluate(next);
-
-            double delta = next_y - current_y;
-
-
-            // 老师的 logistic 接受概率：p = 1 / (1 + exp(delta / temp))
-            // delta<0（新解更好）时 p>0.5，delta>0（新解更差）时 p<0.5
-            double p = 1.0 / (1.0 + Math.exp(delta / tempter));
-            if (random.nextDouble() < p) {
-                current_x = next;
-                current_y = next_y;
-
-                if (current_y < best_y) {
-                    best_y = current_y;
-                }
+            // 更新当前搜索状态
+            if (accept) {
+                currentX = candidate;
+                currentY = candidateY;
             }
 
-            record[t] = best_y;
-            tempter *= alpha;//降温
+            // 无论候选解是否被接受，都检查历史最优值
+            if (candidateY < bestY) {
+                bestY = candidateY;
+                bestX = candidate.clone();
+            }
+
+            // 记录历史最优值
+            record[t] = bestY;
         }
-
 
         return record;
     }
+
+    /**
+     * 在以center为球心、radius为半径的球内均匀生成随机点。
+     * 超出搜索边界时重新生成。
+     */
+    private double[] generatePointInBall(
+            double[] center,
+            double radius,
+            double lowerb,
+            double upb,
+            Random random) {
+
+        int dimension = center.length;
+
+        while (true) {
+
+            double[] direction = new double[dimension];
+            double normSquared = 0.0;
+
+            // 生成随机方向
+            for (int j = 0; j < dimension; j++) {
+                direction[j] = random.nextGaussian();
+                normSquared += direction[j] * direction[j];
+            }
+
+            double norm = Math.sqrt(normSquared);
+
+            if (norm == 0.0) {
+                continue;
+            }
+
+            // 归一化方向向量
+            for (int j = 0; j < dimension; j++) {
+                direction[j] /= norm;
+            }
+
+            // 在球体内部均匀生成距离
+            double distance = radius *
+                    Math.pow(random.nextDouble(), 1.0 / dimension);
+
+            double[] candidate = new double[dimension];
+            boolean feasible = true;
+
+            for (int j = 0; j < dimension; j++) {
+
+                candidate[j] = center[j] + distance * direction[j];
+
+                if (candidate[j] < lowerb || candidate[j] > upb) {
+                    feasible = false;
+                    break;
+                }
+            }
+
+            if (feasible) {
+                return candidate;
+            }
+        }
+    }
 }
-
-
