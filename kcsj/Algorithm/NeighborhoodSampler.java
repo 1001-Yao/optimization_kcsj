@@ -7,10 +7,8 @@ final class NeighborhoodSampler {
     private NeighborhoodSampler() {
     }
 
-    static double[] sample(double[] center, double radius,
-                           double lowerBound, double upperBound,
-                           Random random) {
-
+    static double[] sample(double[] center, double radius, double lowerBound,
+                           double upperBound, Random random) {
         int dimension = center.length;
 
         while (true) {
@@ -31,18 +29,14 @@ final class NeighborhoodSampler {
                 direction[i] /= norm;
             }
 
-            // 球内均匀采样：rho = r * U^(1/d)
-            double distance = radius
-                    * Math.pow(random.nextDouble(), 1.0 / dimension);
-
+            // 球内均匀采样，距离按 U^(1/d) 变换
+            double distance = radius * Math.pow(random.nextDouble(), 1.0 / dimension);
             double[] candidate = new double[dimension];
             boolean inside = true;
 
             for (int i = 0; i < dimension; i++) {
                 candidate[i] = center[i] + distance * direction[i];
-
-                if (candidate[i] < lowerBound
-                        || candidate[i] > upperBound) {
+                if (candidate[i] < lowerBound || candidate[i] > upperBound) {
                     inside = false;
                     break;
                 }

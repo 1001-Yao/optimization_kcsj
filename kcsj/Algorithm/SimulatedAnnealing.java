@@ -25,55 +25,38 @@ public class SimulatedAnnealing implements Algorithm {
 
     @Override
     public double[] optimize(Problem problem, long seed) {
-
         int dimension = problem.getDimension();
-        double lowerb = problem.getLowerBound();
-        double upb = problem.getUpperBound();
-
+        double lowerBound = problem.getLowerBound();
+        double upperBound = problem.getUpperBound();
         Random random = new Random(seed);
 
-        double radius = 0.01 * Math.sqrt(dimension) * (upb - lowerb);
+        double radius = 0.01 * Math.sqrt(dimension) * (upperBound - lowerBound);
         double[] record = new double[maxEvaluations];
-
-        // 随机生成初始解，并计入评价次数
         double[] currentX = new double[dimension];
 
         for (int i = 0; i < dimension; i++) {
-            currentX[i] = lowerb + (upb - lowerb) * random.nextDouble();
+            currentX[i] = lowerBound + (upperBound - lowerBound) * random.nextDouble();
         }
 
         double currentY = problem.evaluate(currentX);
         double bestY = currentY;
-
         record[0] = bestY;
 
         for (int t = 1; t < maxEvaluations; t++) {
-
             double[] candidate = NeighborhoodSampler.sample(
-                    currentX, radius, lowerb, upb, random
+                    currentX, radius, lowerBound, upperBound, random
             );
-
             double candidateY = problem.evaluate(candidate);
-
             double temperature = T0 * Math.pow(COOLING_FACTOR, t);
             double delta = candidateY - currentY;
 
             boolean accept;
-
             if (delta < 0.0) {
                 accept = true;
             } else {
                 double z = delta / temperature;
-                double probability;
-
-                // 避免直接计算 exp(z) 时出现数值溢出
-                if (z >= 0.0) {
-                    double expValue = Math.exp(-z);
-                    probability = expValue / (1.0 + expValue);
-                } else {
-                    probability = 1.0 / (1.0 + Math.exp(z));
-                }
-
+                double expValue = Math.exp(-z);
+                double probability = expValue / (1.0 + expValue);
                 accept = random.nextDouble() < probability;
             }
 
@@ -82,7 +65,6 @@ public class SimulatedAnnealing implements Algorithm {
                 currentY = candidateY;
             }
 
-            // 历史最优值不受当前解是否接受的影响
             if (candidateY < bestY) {
                 bestY = candidateY;
             }
