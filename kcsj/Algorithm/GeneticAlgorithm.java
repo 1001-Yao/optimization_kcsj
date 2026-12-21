@@ -1,4 +1,3 @@
-
 package Algorithm;
 
 import Problem.Problem;
@@ -14,7 +13,6 @@ public class GeneticAlgorithm implements Algorithm {
 
     private static final double P_CROSSOVER = 0.9;
     private static final double ETA_C = 20.0;
-
     private static final double ETA_M = 20.0;
 
     private static final int TOURNAMENT_SIZE = 3;
@@ -22,11 +20,14 @@ public class GeneticAlgorithm implements Algorithm {
     private final int maxEvaluations;
 
     public GeneticAlgorithm(int maxEvaluations) {
-        if (maxEvaluations < POP_SIZE) {
+        int maxBudget = POP_SIZE * MAX_GENERATIONS;
+
+        if (maxEvaluations < POP_SIZE || maxEvaluations > maxBudget) {
             throw new IllegalArgumentException(
-                    "最大评价次数不能小于初始种群规模"
+                    "评价次数应在初始种群规模与最大代数对应的预算范围内"
             );
         }
+
         this.maxEvaluations = maxEvaluations;
     }
 
@@ -35,11 +36,10 @@ public class GeneticAlgorithm implements Algorithm {
         return "GA";
     }
 
-    // 个体及其目标函数值
     private static class Individual {
 
-        double[] genes;
-        double fitness;
+        final double[] genes;
+        final double fitness;
 
         Individual(double[] genes, double fitness) {
             this.genes = genes;
@@ -51,33 +51,30 @@ public class GeneticAlgorithm implements Algorithm {
     public double[] optimize(Problem problem, long seed) {
 
         int dimension = problem.getDimension();
-        double lowerb = problem.getLowerBound();
-        double upb = problem.getUpperBound();
+        double lowerBound = problem.getLowerBound();
+        double upperBound = problem.getUpperBound();
 
         Random random = new Random(seed);
 
-        // 单个变量的变异概率
         double pMutation = 1.0 / dimension;
-
         double[] record = new double[maxEvaluations];
 
         int evaluated = 0;
         double best = Double.POSITIVE_INFINITY;
 
-        // 初始化种群
         List<Individual> population = new ArrayList<>();
 
+        // 初始化种群，初始种群计入评价预算
         for (int i = 0; i < POP_SIZE; i++) {
 
             double[] genes = new double[dimension];
 
             for (int j = 0; j < dimension; j++) {
-                genes[j] = lowerb +
-                        (upb - lowerb) * random.nextDouble();
+                genes[j] = lowerBound
+                        + (upperBound - lowerBound) * random.nextDouble();
             }
 
             double fitness = problem.evaluate(genes);
-
             population.add(new Individual(genes, fitness));
 
             if (fitness < best) {
@@ -88,7 +85,7 @@ public class GeneticAlgorithm implements Algorithm {
             evaluated++;
         }
 
-        // 初始种群计为第1代
+        // 初始种群作为第1代
         int generation = 1;
 
         while (generation < MAX_GENERATIONS
@@ -96,25 +93,22 @@ public class GeneticAlgorithm implements Algorithm {
 
             List<Individual> offspring = new ArrayList<>();
 
-            // 每代产生POP_SIZE个子代
             while (offspring.size() < POP_SIZE
                     && evaluated < maxEvaluations) {
 
-                // 锦标赛选择两个父代
                 Individual parent1 = tournament(population, random);
                 Individual parent2 = tournament(population, random);
 
                 double[] child1;
                 double[] child2;
 
-                // SBX交叉
                 if (random.nextDouble() < P_CROSSOVER) {
 
                     double[][] children = simulatedBinaryCrossover(
                             parent1.genes,
                             parent2.genes,
-                            lowerb,
-                            upb,
+                            lowerBound,
+                            upperBound,
                             random
                     );
 
@@ -126,23 +120,20 @@ public class GeneticAlgorithm implements Algorithm {
                     child2 = parent2.genes.clone();
                 }
 
-                // 多项式变异
                 polynomialMutation(
-                        child1, lowerb, upb,
+                        child1, lowerBound, upperBound,
                         pMutation, random
                 );
 
                 polynomialMutation(
-                        child2, lowerb, upb,
+                        child2, lowerBound, upperBound,
                         pMutation, random
                 );
 
-                // 评价第一个子代
-                if (offspring.size() < POP_SIZE
-                        && evaluated < maxEvaluations) {
+                if (evaluated < maxEvaluations
+                        && offspring.size() < POP_SIZE) {
 
                     double fitness1 = problem.evaluate(child1);
-
                     offspring.add(new Individual(child1, fitness1));
 
                     if (fitness1 < best) {
@@ -153,12 +144,10 @@ public class GeneticAlgorithm implements Algorithm {
                     evaluated++;
                 }
 
-                // 评价第二个子代
-                if (offspring.size() < POP_SIZE
-                        && evaluated < maxEvaluations) {
+                if (evaluated < maxEvaluations
+                        && offspring.size() < POP_SIZE) {
 
                     double fitness2 = problem.evaluate(child2);
-
                     offspring.add(new Individual(child2, fitness2));
 
                     if (fitness2 < best) {
@@ -170,17 +159,14 @@ public class GeneticAlgorithm implements Algorithm {
                 }
             }
 
-            // 父代与子代合并
+            // 合并父代和子代，保留目标函数值较小的个体
             List<Individual> pool = new ArrayList<>();
-
             pool.addAll(population);
             pool.addAll(offspring);
 
-            // 按目标函数值从小到大排序
             pool.sort((a, b) ->
                     Double.compare(a.fitness, b.fitness));
 
-            // 保留最优的POP_SIZE个个体
             population = new ArrayList<>(
                     pool.subList(0, Math.min(POP_SIZE, pool.size()))
             );
@@ -191,9 +177,6 @@ public class GeneticAlgorithm implements Algorithm {
         return record;
     }
 
-    /**
-     * 锦标赛选择
-     */
     private Individual tournament(
             List<Individual> population,
             Random random) {
@@ -215,14 +198,13 @@ public class GeneticAlgorithm implements Algorithm {
     }
 
     /**
-     * 模拟二进制交叉（SBX）
-     * 对两个父代的每个维度分别执行交叉操作。
+     * 模拟二进制交叉（SBX）。
      */
     private double[][] simulatedBinaryCrossover(
             double[] parent1,
             double[] parent2,
-            double lowerb,
-            double upb,
+            double lowerBound,
+            double upperBound,
             Random random) {
 
         int dimension = parent1.length;
@@ -246,15 +228,13 @@ public class GeneticAlgorithm implements Algorithm {
             double y1 = Math.min(x1, x2);
             double y2 = Math.max(x1, x2);
 
-            double difference = Math.abs(x2 - x1);
+            double difference = y2 - y1;
 
-            // 取距离上下边界较近的一侧
             double minDistance = Math.min(
-                    y1 - lowerb,
-                    upb - y2
+                    y1 - lowerBound,
+                    upperBound - y2
             );
 
-            // 计算共同的 beta
             double beta = 1.0
                     + 2.0 * minDistance / difference;
 
@@ -273,20 +253,17 @@ public class GeneticAlgorithm implements Algorithm {
                 );
             }
 
-            // 使用同一个 betaq 计算两个子代
             double c1 = 0.5 * (
-                    (y1 + y2) - betaq * difference
+                    y1 + y2 - betaq * difference
             );
 
             double c2 = 0.5 * (
-                    (y1 + y2) + betaq * difference
+                    y1 + y2 + betaq * difference
             );
 
-            // 边界处理
-            c1 = Math.max(lowerb, Math.min(upb, c1));
-            c2 = Math.max(lowerb, Math.min(upb, c2));
+            c1 = Math.max(lowerBound, Math.min(upperBound, c1));
+            c2 = Math.max(lowerBound, Math.min(upperBound, c2));
 
-            // 随机交换两个子代
             if (random.nextDouble() <= 0.5) {
                 child1[j] = c2;
                 child2[j] = c1;
@@ -300,17 +277,16 @@ public class GeneticAlgorithm implements Algorithm {
     }
 
     /**
-     * 多项式变异
-     * 每个变量以pMutation的概率独立执行变异。
+     * 多项式变异。
      */
     private void polynomialMutation(
             double[] genes,
-            double lowerb,
-            double upb,
+            double lowerBound,
+            double upperBound,
             double pMutation,
             Random random) {
 
-        double range = upb - lowerb;
+        double range = upperBound - lowerBound;
 
         if (range <= 0.0) {
             return;
@@ -326,10 +302,9 @@ public class GeneticAlgorithm implements Algorithm {
 
             double y = genes[j];
 
-            // 归一化距离取距离上下边界的较小值
             double minDistance = Math.min(
-                    y - lowerb,
-                    upb - y
+                    y - lowerBound,
+                    upperBound - y
             );
 
             double delta = minDistance / range;
@@ -358,11 +333,9 @@ public class GeneticAlgorithm implements Algorithm {
                 deltaq = 1.0 - Math.pow(value, exponent);
             }
 
-            y = y + deltaq * range;
+            y += deltaq * range;
 
-            // 保证变异结果在定义域内
-            y = Math.max(lowerb, Math.min(upb, y));
-
+            y = Math.max(lowerBound, Math.min(upperBound, y));
             genes[j] = y;
         }
     }

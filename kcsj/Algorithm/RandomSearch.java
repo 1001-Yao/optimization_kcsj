@@ -51,7 +51,7 @@ public class RandomSearch implements Algorithm {
         // 后续在当前最优解的邻域内搜索
         for (int t = 1; t < maxEvaluations; t++) {
 
-            double[] candidate = generatePointInBall(
+            double[] candidate = NeighborhoodSampler.sample(
                     bestX, radius, lowerb, upb, random
             );
 
@@ -70,64 +70,4 @@ public class RandomSearch implements Algorithm {
         return record;
     }
 
-    /**
-     * 以center为球心，在指定半径的球内生成均匀随机点。
-     * 超出搜索边界时重新生成。
-     */
-    private double[] generatePointInBall(
-            double[] center,
-            double radius,
-            double lowerb,
-            double upb,
-            Random random) {
-
-        int dimension = center.length;
-
-        while (true) {
-
-            double[] direction = new double[dimension];
-            double normSquared = 0.0;
-
-            // 生成随机方向
-            for (int j = 0; j < dimension; j++) {
-                direction[j] = random.nextGaussian();
-                normSquared += direction[j] * direction[j];
-            }
-
-            double norm = Math.sqrt(normSquared);
-
-            // 避免出现零向量
-            if (norm == 0.0) {
-                continue;
-            }
-
-            // 归一化方向向量
-            for (int j = 0; j < dimension; j++) {
-                direction[j] /= norm;
-            }
-
-            // 在球内均匀生成半径长度
-            double distance = radius *
-                    Math.pow(random.nextDouble(), 1.0 / dimension);
-
-            double[] candidate = new double[dimension];
-            boolean feasible = true;
-
-            // 生成候选点并检查边界
-            for (int j = 0; j < dimension; j++) {
-
-                candidate[j] = center[j] + distance * direction[j];
-
-                if (candidate[j] < lowerb || candidate[j] > upb) {
-                    feasible = false;
-                    break;
-                }
-            }
-
-            // 只返回同时满足球形邻域和搜索边界的点
-            if (feasible) {
-                return candidate;
-            }
-        }
-    }
-}
+  }
